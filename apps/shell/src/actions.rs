@@ -70,6 +70,10 @@ pub enum Action {
     /// Moves the lyrics earlier (+) or later (−) by steps of a quarter second.
     LyricsOffset(i32),
     ToggleMute,
+    /// Opens the volume sliders with the mixer beside them (the bar's
+    /// speaker), or closes them when that click opened them. It does not
+    /// mute: the speaker under the volume slider does.
+    OpenVolumePanel,
     VolumeStep(i32),
     BrightnessStep(isize, i32),
     /// Steps an app's volume in the mixer (its id; the wheel gives the

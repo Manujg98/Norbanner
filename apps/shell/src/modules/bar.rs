@@ -1491,7 +1491,7 @@ fn status_icons(ui: &mut Ui, rect: Rect, state: &mut BarState, along: Along) {
                     .volume
                     .map_or((0.0, true), |v| (f32::from(v.percent) / 100.0, v.muted));
                 ui.p.icon(volume_icon(percent, muted), cx, cy, t.icon.small, 1.0, a);
-                ui.click(cell, Action::ToggleMute);
+                ui.click(cell, Action::OpenVolumePanel);
             }
             Status::Microphone => {
                 ui.p.icon(icons::MIC, cx, cy, t.icon.small, 1.0, a);

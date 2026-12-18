@@ -4075,6 +4075,42 @@ impl App {
         }
     }
 
+    /// The bar's speaker: the volume sliders and the mixer out together,
+    /// held until the pointer has visited them and left; a second click
+    /// closes them. Muting is the speaker under the volume slider.
+    fn open_volume_panel(&mut self) {
+        if !self.config.osd.enabled {
+            // No sliders to open: the speaker mutes, as before.
+            self.perform(Action::ToggleMute);
+            return;
+        }
+        let Some(i) = self.pointer_screen() else {
+            return;
+        };
+        let (scale, now) = (self.config.appearance.anim(), Instant::now());
+        let with_mixer = self.config.osd.enable_mixer;
+        let screen = &mut self.screens[i];
+        screen.dirty = true;
+        if screen.osd.wanted && screen.osd_state.pinned {
+            screen.osd_state.unpin();
+            screen.osd_state.until = None;
+            screen.osd.set(false, scale, now);
+            screen.mixer.set(false, scale, now);
+            return;
+        }
+        // The control centre has the same sliders: one or the other.
+        screen.session.set(false, scale, now);
+        screen.osd_state.pinned = true;
+        screen.osd_state.reached = false;
+        screen.osd.set(true, scale, now);
+        if with_mixer && !screen.mixer.wanted {
+            screen.mixer.set(true, scale, now);
+            // Fresh levels as it opens, as its own button does.
+            self.mixer_asked = None;
+            self.request_mixer_refresh(now);
+        }
+    }
+
     fn show_osd(&mut self) {
         // The control centre has the same sliders.
         if !self.config.osd.enabled || self.screens.iter().any(|s| s.session.wanted) {
@@ -4139,6 +4175,7 @@ impl App {
                     screen.dashboard.set(false, scale, now);
                     screen.dashboard_pinned = false;
                     screen.osd.set(false, scale, now);
+                    screen.osd_state.unpin();
                 }
             }
             Action::Launch(id) | Action::LauncherApp(id) => {
@@ -4344,6 +4381,7 @@ impl App {
                     let _ = audio.toggle_mute();
                 }
             }
+            Action::OpenVolumePanel => self.open_volume_panel(),
             Action::VolumeStep(delta) => {
                 if let Some(audio) = &mut self.audio
                     && let Some(volume) = self.state.volume
@@ -6663,7 +6701,16 @@ impl App {
                 }
                 let timed = screen.osd_state.until.is_some_and(|until| now < until);
                 let dragging = screen.drag.is_some() && screen.osd.wanted;
-                let want = hovered || timed || dragging;
+                // Opened from the bar: out until the pointer has come over
+                // it and gone again.
+                if screen.osd_state.pinned {
+                    if hovered {
+                        screen.osd_state.reached = true;
+                    } else if screen.osd_state.reached {
+                        screen.osd_state.unpin();
+                    }
+                }
+                let want = hovered || timed || dragging || screen.osd_state.pinned;
                 if want != screen.osd.wanted {
                     screen.osd.set(want, scale, now);
                     screen.dirty = true;

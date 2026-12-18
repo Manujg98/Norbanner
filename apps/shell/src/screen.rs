@@ -558,6 +558,7 @@ impl Screen {
             self.launcher.set(false, anim_scale, now);
             self.session.set(false, anim_scale, now);
             self.osd.set(false, anim_scale, now);
+            self.osd_state.unpin();
             self.mixer.set(false, anim_scale, now);
             self.lyrics.set(false, anim_scale, now);
             self.tray.set(false, anim_scale, now);

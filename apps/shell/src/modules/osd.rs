@@ -24,6 +24,19 @@ use crate::{
 pub struct OsdState {
     /// When the OSD should hide again unless hovered.
     pub until: Option<Instant>,
+    /// Opened by a click on the bar's speaker: it stays out until the
+    /// pointer has been over it and left, or the speaker is clicked again.
+    pub pinned: bool,
+    /// Whether the pointer has reached it since that click.
+    pub reached: bool,
+}
+
+impl OsdState {
+    /// Back to showing only while hovered or after a change.
+    pub fn unpin(&mut self) {
+        self.pinned = false;
+        self.reached = false;
+    }
 }
 
 fn sliders(ui: &Ctx, monitor: isize) -> usize {
@@ -67,7 +80,15 @@ pub fn size(ui: &Ctx, monitor: isize) -> (f32, f32) {
     (w, h)
 }
 
-fn slider(ui: &mut Ui, column: Rect, value: f32, glyph: char, target: Slider, scroll: Action) {
+fn slider(
+    ui: &mut Ui,
+    column: Rect,
+    value: f32,
+    glyph: char,
+    target: Slider,
+    scroll: Action,
+    on_icon: Option<Action>,
+) {
     let t = *ui.t;
     let pal = *ui.pal;
     let (a, b) = (pal.primary, pal.tertiary);
@@ -103,6 +124,15 @@ fn slider(ui: &mut Ui, column: Rect, value: f32, glyph: char, target: Slider, sc
 
     // The icon underneath.
     let icon_y = track.bottom() + t.spacing.small + t.icon.small / 2.0;
+    if let Some(action) = on_icon {
+        // A button: a soft disc under the pointer shows it can be clicked.
+        let side = t.icon.small * 1.5;
+        let button = Rect::new(cx - side / 2.0, icon_y - side / 2.0, side, side);
+        if ui.hovered(button) {
+            ui.p.rect(button, side / 2.0, pal.on_surface.with_alpha(0.12));
+        }
+        ui.click(button, action);
+    }
     ui.p.icon(glyph, cx, icon_y, t.icon.small, 1.0, a);
 
     // Grab anywhere in the column's track height; scroll over the column.
@@ -153,6 +183,8 @@ pub fn draw(ui: &mut Ui, rect: Rect, monitor: isize, mixer_open: bool) {
         volume_icon(volume, muted),
         Slider::Volume,
         Action::VolumeStep(0),
+        // The speaker under it mutes and unmutes.
+        Some(Action::ToggleMute),
     );
     y += column_height(&t) + t.spacing.large;
     if ui.config.osd.enable_brightness
@@ -172,6 +204,7 @@ pub fn draw(ui: &mut Ui, rect: Rect, monitor: isize, mixer_open: bool) {
             glyph,
             Slider::Brightness(monitor),
             Action::BrightnessStep(monitor, 0),
+            None,
         );
     }
 }
